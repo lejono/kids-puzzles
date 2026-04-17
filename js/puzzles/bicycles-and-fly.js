@@ -1,8 +1,12 @@
 import { createRevealGuard } from '../lib/reveal-guard.js';
 
-const bfGuard = createRevealGuard(
-  "Don't think about the fly's zigzag path. Think about how long it's in the air."
-);
+const bfGuard = createRevealGuard([
+  "How long until the two cyclists meet?",
+  "Each bike goes 10mph. They start 20 miles apart and ride toward each other. What's their combined speed?",
+  "Together they close the gap at 20mph. So they meet in 1 hour.",
+  "The fly travels for the same amount of time as the bikes. How fast is the fly going?",
+  "The fly goes 15mph for 1 hour...",
+]);
 
 export const meta = {
   id: 'bicycles-and-fly',
@@ -53,12 +57,7 @@ export function render(container) {
       Watch the fly bounce as the cyclists close in&hellip;
     </div>
 
-    ${bfGuard.message() ? `
-      <div id="bf-guard-msg" style="margin-bottom:0.75rem; font-size:0.95rem; color:#b45309; text-align:center;
-        background:#fef3c7; border-radius:8px; padding:0.75rem 1rem;">
-        ${bfGuard.message()}
-      </div>
-    ` : ''}
+    <div id="bf-hints-list"></div>
 
     ${bfGuard.state() !== 'revealed' ? `
       <div class="btn-group">
@@ -98,6 +97,23 @@ export function render(container) {
   const fly       = container.querySelector('#bf-fly');
   const knowBtn   = container.querySelector('#bf-know-btn');
   const revealDiv = container.querySelector('#bf-reveal');
+  const hintsList = container.querySelector('#bf-hints-list');
+
+  function renderHints() {
+    const shown = bfGuard.allHints();
+    if (shown.length === 0) {
+      hintsList.innerHTML = '';
+      return;
+    }
+    hintsList.innerHTML = `
+      <div style="background:#fef3c7; border-radius:8px; padding:0.75rem 1rem; margin-bottom:0.75rem;">
+        <div style="font-size:0.85rem; font-weight:600; color:#92400e; margin-bottom:0.5rem;">Hints so far:</div>
+        <ol style="margin:0; padding-left:1.25rem; color:#b45309; font-size:0.95rem;">
+          ${shown.map(h => `<li style="margin-bottom:0.35rem;">${h}</li>`).join('')}
+        </ol>
+      </div>
+    `;
+  }
 
   // Animation constants (all in % of container width)
   const BIKE_L_START = 4;   // left edge of left bike at t=0
@@ -144,26 +160,13 @@ export function render(container) {
 
   knowBtn?.addEventListener('click', () => {
     bfGuard.advance();
+    renderHints();
     if (bfGuard.state() === 'revealed') {
       revealDiv.classList.remove('hidden');
       knowBtn.parentElement.remove();
-      const msgEl = container.querySelector('#bf-guard-msg');
-      if (msgEl) msgEl.remove();
       revealDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } else {
-      // Update button label and guard message in-place
       knowBtn.textContent = bfGuard.buttonLabel();
-      let msgEl = container.querySelector('#bf-guard-msg');
-      const msg = bfGuard.message();
-      if (msg) {
-        if (!msgEl) {
-          msgEl = document.createElement('div');
-          msgEl.id = 'bf-guard-msg';
-          msgEl.style.cssText = 'margin-bottom:0.75rem; font-size:0.95rem; color:#b45309; text-align:center; background:#fef3c7; border-radius:8px; padding:0.75rem 1rem;';
-          knowBtn.parentElement.insertAdjacentElement('beforebegin', msgEl);
-        }
-        msgEl.innerHTML = msg;
-      }
     }
   });
 
