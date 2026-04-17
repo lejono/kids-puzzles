@@ -9,8 +9,8 @@ const PUZZLE_MODULES = [
   './puzzles/cutting-the-pie.js',
   './puzzles/circle-of-pennies.js',
   './puzzles/fox-and-goose.js',
-  './puzzles/number-bracelets.js',
-  './puzzles/tower-of-hanoi.js',
+  './puzzles/bicycles-and-fly.js',
+  './puzzles/round-trip.js',
 ];
 
 const puzzles = new Map();
