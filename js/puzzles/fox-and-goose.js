@@ -186,6 +186,12 @@ function aiBestMove(state) {
   return minimax(state, new Set(), 0).move;
 }
 
+/** Returns a random valid move. */
+function aiRandomMove(state) {
+  const moves = getValidMoves(state);
+  return moves[Math.floor(Math.random() * moves.length)];
+}
+
 // --- UI ---
 
 // Layout: which nodes appear on which row, with column positions for visual placement.
@@ -207,6 +213,15 @@ export function render(container) {
   let winner = null;
   let thinking = false;
   let validMoves = [];
+  let difficulty = 'perfect'; // 'perfect' | 'beatable'
+  let lastComputerMove = null; // { piece: 'fox'|'goose', to: node } — shown briefly
+
+  function getAiMove() {
+    if (difficulty === 'beatable' && Math.random() < 0.35) {
+      return aiRandomMove(state);
+    }
+    return aiBestMove(state);
+  }
 
   function startGame(role) {
     playerRole = role;
@@ -215,12 +230,13 @@ export function render(container) {
     winner = null;
     thinking = false;
     validMoves = [];
+    lastComputerMove = null;
 
     // If player is fox, AI (goose) moves first
     if (playerRole === 'fox') {
       thinking = true;
       draw();
-      setTimeout(doAiTurn, 400);
+      setTimeout(doAiTurn, 600);
     } else {
       validMoves = getValidMoves(state);
       draw();
@@ -228,23 +244,34 @@ export function render(container) {
   }
 
   function doAiTurn() {
-    const move = aiBestMove(state);
+    const move = getAiMove();
+    const aiPiece = state.turn; // 'fox' or 'goose' — whichever is AI's
     state = applyMove(state, move);
     thinking = false;
+    lastComputerMove = { piece: aiPiece, to: move };
 
     const result = checkGameOver(state);
     if (result.over) {
       gameOver = true;
       winner = result.winner;
       validMoves = [];
-    } else {
-      validMoves = getValidMoves(state);
+      lastComputerMove = null;
+      draw();
+      return;
     }
+
     draw();
+
+    // Show the move message for 1 second, then switch to player's turn
+    setTimeout(() => {
+      lastComputerMove = null;
+      validMoves = getValidMoves(state);
+      draw();
+    }, 1000);
   }
 
   function handleNodeClick(node) {
-    if (gameOver || thinking) return;
+    if (gameOver || thinking || lastComputerMove !== null) return;
     if (!validMoves.includes(node)) return;
 
     state = applyMove(state, node);
@@ -260,7 +287,7 @@ export function render(container) {
 
     thinking = true;
     draw();
-    setTimeout(doAiTurn, 400);
+    setTimeout(doAiTurn, 600);
   }
 
   function draw() {
@@ -291,6 +318,32 @@ export function render(container) {
         + 'Don\'t let the goose reach the top row.';
     }
     root.appendChild(instr);
+
+    // Difficulty toggle (always visible)
+    const diffRow = document.createElement('div');
+    diffRow.style.cssText = 'display:flex;gap:6px;justify-content:center;margin-bottom:0.75rem;';
+    for (const d of ['perfect', 'beatable']) {
+      const btn = document.createElement('button');
+      btn.className = 'btn ' + (difficulty === d ? 'btn-primary' : 'btn-secondary');
+      btn.style.cssText = '--card-color:#6366f1;padding:6px 14px;font-size:0.85rem;';
+      btn.textContent = d === 'perfect' ? '🤖 Perfect' : '😅 Beatable';
+      btn.addEventListener('click', () => {
+        if (difficulty !== d) {
+          difficulty = d;
+          // Reset back to role chooser
+          playerRole = null;
+          state = null;
+          gameOver = false;
+          winner = null;
+          thinking = false;
+          validMoves = [];
+          lastComputerMove = null;
+          draw();
+        }
+      });
+      diffRow.appendChild(btn);
+    }
+    root.appendChild(diffRow);
 
     if (!playerRole) {
       // Role chooser
@@ -326,7 +379,10 @@ export function render(container) {
         status.textContent = 'You lose! 🤖';
       }
     } else if (thinking) {
-      status.textContent = 'Thinking\u2026';
+      status.textContent = '🤖 Thinking\u2026';
+    } else if (lastComputerMove !== null) {
+      const pieceEmoji = lastComputerMove.piece === 'fox' ? '🦊 Fox' : '🪿 Goose';
+      status.textContent = `${pieceEmoji} moved to square ${lastComputerMove.to}`;
     } else {
       const piece = state.turn === 'goose' ? '🪿' : '🦊';
       status.textContent = `Your turn ${piece}`;
@@ -367,6 +423,11 @@ export function render(container) {
           // Highlight top row as goal
           if (TOP_ROW.includes(node)) {
             cell.style.border = '2px dashed #14b8a6';
+          }
+
+          // Highlight the square the computer just moved to
+          if (lastComputerMove !== null && lastComputerMove.to === node) {
+            cell.style.background = '#fef08a';
           }
 
           // Place pieces
@@ -424,6 +485,7 @@ export function render(container) {
       winner = null;
       thinking = false;
       validMoves = [];
+      lastComputerMove = null;
       draw();
     });
     btnGroup.appendChild(newBtn);
