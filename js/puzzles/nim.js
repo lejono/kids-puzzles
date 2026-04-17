@@ -71,6 +71,12 @@ export function bestMove(rows) {
   return { row: 0, take: 0 };
 }
 
+/** Random valid move for beatable mode */
+function randomMove(rows) {
+  const moves = getValidMoves(rows);
+  return moves[Math.floor(Math.random() * moves.length)];
+}
+
 // --- UI ---
 
 export function render(container) {
@@ -80,6 +86,16 @@ export function render(container) {
   let gameOver = false;
   let playerTurn = true;
   let thinking = false;
+  let difficulty = 'perfect'; // 'perfect' | 'beatable'
+  let lastComputerMove = null; // { row, take } — shown briefly after AI moves
+  let highlightRow = null;    // row index to flash after AI move
+
+  function getAiMove() {
+    if (difficulty === 'beatable' && Math.random() < 0.35) {
+      return randomMove(rows);
+    }
+    return bestMove(rows);
+  }
 
   function draw() {
     const root = document.createElement('div');
@@ -97,11 +113,17 @@ export function render(container) {
       'Take any number of gems from a single row. Whoever takes the last gem wins!';
     root.appendChild(instructions);
 
+    // "vs computer" line
+    const vsLine = document.createElement('p');
+    vsLine.style.cssText = 'text-align:center;font-size:0.9rem;color:#555;margin:0 0 0.75rem;';
+    vsLine.textContent = "You're playing against the computer. Take turns removing gems.";
+    root.appendChild(vsLine);
+
     // Config selector
     const configGroup = document.createElement('div');
     configGroup.className = 'btn-group';
     configGroup.style.marginTop = '0';
-    configGroup.style.marginBottom = '1rem';
+    configGroup.style.marginBottom = '0.5rem';
     CONFIGS.forEach((cfg, i) => {
       const btn = document.createElement('button');
       btn.className = 'btn ' + (i === selectedConfig ? 'btn-primary' : 'btn-secondary');
@@ -113,11 +135,36 @@ export function render(container) {
         gameOver = false;
         playerTurn = true;
         thinking = false;
+        lastComputerMove = null;
+        highlightRow = null;
         redraw();
       });
       configGroup.appendChild(btn);
     });
     root.appendChild(configGroup);
+
+    // Difficulty toggle
+    const diffRow = document.createElement('div');
+    diffRow.style.cssText = 'display:flex;gap:6px;justify-content:center;margin-bottom:1rem;';
+    for (const d of ['perfect', 'beatable']) {
+      const btn = document.createElement('button');
+      btn.className = 'btn ' + (difficulty === d ? 'btn-primary' : 'btn-secondary');
+      btn.style.cssText = '--card-color:#6366f1;padding:6px 14px;font-size:0.85rem;';
+      btn.textContent = d === 'perfect' ? '🤖 Perfect' : '😅 Beatable';
+      btn.addEventListener('click', () => {
+        difficulty = d;
+        rows = [...CONFIGS[selectedConfig].rows];
+        selectedRow = null;
+        gameOver = false;
+        playerTurn = true;
+        thinking = false;
+        lastComputerMove = null;
+        highlightRow = null;
+        redraw();
+      });
+      diffRow.appendChild(btn);
+    }
+    root.appendChild(diffRow);
 
     // Status
     const status = document.createElement('div');
@@ -125,7 +172,10 @@ export function render(container) {
     if (gameOver) {
       status.textContent = playerTurn ? 'You win! 🎉' : 'Computer wins! 🤖';
     } else if (thinking) {
-      status.textContent = 'Thinking…';
+      status.textContent = '🤖 Computer is thinking...';
+    } else if (lastComputerMove !== null) {
+      status.textContent =
+        `Computer took ${lastComputerMove.take} from row ${lastComputerMove.row + 1}`;
     } else {
       status.textContent = 'Your turn';
     }
@@ -142,9 +192,12 @@ export function render(container) {
       rowEl.style.margin = '4px 0';
       rowEl.style.borderRadius = '8px';
       rowEl.style.minHeight = '2.4rem';
+      rowEl.style.transition = 'background 0.2s';
 
-      const clickable = count > 0 && !gameOver && playerTurn && !thinking;
-      if (selectedRow === ri) {
+      const clickable = count > 0 && !gameOver && playerTurn && !thinking && lastComputerMove === null;
+      if (highlightRow === ri) {
+        rowEl.style.background = '#fef08a'; // yellow flash for computer's row
+      } else if (selectedRow === ri) {
         rowEl.style.background = '#dbeafe';
       }
       if (clickable) {
@@ -172,8 +225,8 @@ export function render(container) {
     });
     root.appendChild(rowsContainer);
 
-    // Take-count buttons (only when a row is selected)
-    if (selectedRow !== null && !gameOver && playerTurn && !thinking) {
+    // Take-count buttons (only when a row is selected and it's the player's turn)
+    if (selectedRow !== null && !gameOver && playerTurn && !thinking && lastComputerMove === null) {
       const takeSection = document.createElement('div');
       takeSection.style.marginTop = '0.75rem';
 
@@ -203,23 +256,41 @@ export function render(container) {
             return;
           }
 
-          // AI turn
+          // AI turn — show thinking state first
           playerTurn = false;
           thinking = true;
+          lastComputerMove = null;
+          highlightRow = null;
           redraw();
 
           setTimeout(() => {
-            const move = bestMove(rows);
+            const move = getAiMove();
+
+            // Show highlight on the row the computer is taking from
+            highlightRow = move.row;
+            thinking = false;
+            lastComputerMove = move;
             rows = applyMove(rows, move);
+
             if (isGameOver(rows)) {
               gameOver = true;
               playerTurn = false; // AI took last stone — AI wins
-            } else {
-              playerTurn = true;
+              highlightRow = null;
+              lastComputerMove = null;
+              redraw();
+              return;
             }
-            thinking = false;
+
             redraw();
-          }, 600);
+
+            // After 1.5 s, clear the "Computer took…" message and restore player's turn
+            setTimeout(() => {
+              playerTurn = true;
+              lastComputerMove = null;
+              highlightRow = null;
+              redraw();
+            }, 1500);
+          }, 700);
         });
         btnGroup.appendChild(btn);
       }
@@ -240,6 +311,8 @@ export function render(container) {
       gameOver = false;
       playerTurn = true;
       thinking = false;
+      lastComputerMove = null;
+      highlightRow = null;
       redraw();
     });
     newGameGroup.appendChild(newGameBtn);
