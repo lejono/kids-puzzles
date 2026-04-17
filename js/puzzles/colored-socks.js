@@ -41,10 +41,20 @@ export function render(container) {
     return Object.entries(counts).find(([, v]) => v >= 2)?.[0];
   }
 
-  function sockStyle(color, visible) {
-    if (!visible) return 'filter:brightness(0);';
-    if (color === 'red') return 'filter:invert(18%) sepia(92%) saturate(3000%) hue-rotate(340deg);';
-    return 'filter:invert(27%) sepia(85%) saturate(700%) hue-rotate(195deg) brightness(0.8);';
+  function sockVisual(color, visible) {
+    // Draw a simple sock shape with CSS instead of the pair-of-socks emoji
+    const bg = !visible ? '#444' : color === 'red' ? '#ef4444' : '#3b82f6';
+    const border = !visible ? '#333' : color === 'red' ? '#dc2626' : '#2563eb';
+    return `<div style="
+      width:32px; height:48px; border-radius:6px 6px 12px 12px;
+      background:${bg}; border:2px solid ${border};
+      display:inline-block; position:relative;
+      ${!visible ? 'box-shadow:0 0 8px rgba(0,0,0,0.5);' : 'box-shadow:0 0 8px ' + bg + '44;'}
+    "><div style="
+      position:absolute; top:0; left:0; right:0; height:10px;
+      background:${!visible ? '#555' : color === 'red' ? '#f87171' : '#60a5fa'};
+      border-radius:6px 6px 0 0;
+    "></div></div>`;
   }
 
   function renderPhase() {
@@ -109,8 +119,8 @@ export function render(container) {
           <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap; min-height:3rem;">
             ${grabbed.map((c, i) => `
               <div style="text-align:center;">
-                <span style="font-size:2.5rem; display:block; ${sockStyle(c, lightsOn)}; transition:filter 0.5s ease;">🧦</span>
-                <span style="font-size:0.75rem; color:#aaa;">#${i + 1}</span>
+                ${sockVisual(c, lightsOn)}
+                <span style="font-size:0.75rem; color:#aaa; display:block; margin-top:4px;">#${i + 1}</span>
               </div>
             `).join('')}
           </div>
