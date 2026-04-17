@@ -23,15 +23,16 @@ export function render(container) {
     <div class="reveal-text">
       <p>
         Sam drives from <strong>Toronto to Montreal</strong> at
-        <strong>60 km/h</strong>. The exact distance doesn&rsquo;t matter for
-        this puzzle &mdash; it cancels out.
+        <strong>60 km/h</strong>. Then they turn around and drive
+        <strong>back from Montreal to Toronto</strong> along the same road.
       </p>
       <p style="margin-top:0.75rem;">
-        Sam wants their <strong>overall average speed</strong> for the whole round
-        trip to be <strong>120 km/h</strong>.
+        Sam wants their <strong>average speed for the entire round trip
+        (Toronto &rarr; Montreal &rarr; Toronto)</strong> to be
+        <strong>120 km/h</strong>.
       </p>
       <p style="margin-top:0.75rem; font-weight:600;">
-        How fast must they drive on the return journey?
+        How fast must they drive on the way back?
       </p>
     </div>
 
