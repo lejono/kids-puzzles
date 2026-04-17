@@ -18,204 +18,205 @@ function shuffle(arr) {
 }
 
 function makeDeck() {
-  return shuffle([
-    ...Array(10).fill('red'),
-    ...Array(10).fill('blue'),
-  ]);
+  return shuffle([...Array(10).fill('red'), ...Array(10).fill('blue')]);
 }
 
 export function render(container) {
+  let phase = 'guess';   // 'guess' → 'experiment' → 'explain'
+  let guess = null;
   let deck = makeDeck();
-  let grabbed = [];
-  let matchFound = false;
-  let revealed = false;
-  let explainerShown = false;
+  let grabbed = [];       // colors grabbed so far
+  let lightsOn = false;
+  let tries = 0;
 
-  // All innerHTML below is developer-controlled static strings — no user input is rendered.
-  container.innerHTML = `
-    <h2 class="puzzle-title">🧦 The Sock Drawer</h2>
-    <p class="puzzle-instructions">
-      You have <strong>10 red socks</strong> and <strong>10 blue socks</strong>
-      all jumbled up in a drawer. The room is completely dark — you can't see
-      a thing. What's the fewest socks you must grab to
-      <em>guarantee</em> a matching pair?
-    </p>
-
-    <div id="cs-drawer-area" style="
-      background: #1a1a2e;
-      border-radius: 12px;
-      padding: 1.25rem;
-      margin: 1rem 0;
-      text-align: center;
-      min-height: 120px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.75rem;
-    ">
-      <p style="color: #aaa; font-size: 0.9rem; margin: 0;">
-        It's pitch dark in here…
-      </p>
-      <div id="cs-grabbed-row" style="
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 0.5rem;
-        min-height: 2.5rem;
-      "></div>
-      <p id="cs-match-msg" style="
-        color: #4ade80;
-        font-weight: 700;
-        font-size: 1.05rem;
-        display: none;
-        margin: 0;
-      "></p>
-    </div>
-
-    <div class="btn-group" id="cs-btn-group">
-      <button id="cs-grab-btn" class="btn btn-primary">Reach into the drawer…</button>
-      <button id="cs-explain-btn" class="btn btn-secondary" style="display:none;">Show me why</button>
-      <button id="cs-reset-btn" class="btn btn-secondary" style="display:none;">Try again</button>
-    </div>
-
-    <div id="cs-explainer" style="display:none; margin-top: 1.25rem;">
-      <div class="reveal-answer" style="background: #fef3c7; border-left: 4px solid #f59e0b; border-radius: 8px; padding: 1rem 1.25rem;">
-        <div style="font-size: 1.4rem; font-weight: 800; margin-bottom: 0.5rem;">The answer is <span style="color: #ec4899;">3 socks</span>.</div>
-        <p style="font-weight: normal; margin-bottom: 0.75rem;">
-          Many people guess <strong>11</strong> or <strong>12</strong> — enough to be certain
-          you've got one of each colour. But that's not what the question asks.
-          You just need <em>any</em> matching pair.
-        </p>
-        <p style="font-weight: normal; margin-bottom: 0.75rem;">
-          There are only 2 colours. So your first two socks are <em>either</em>
-          the same colour (done — you have a pair!) <em>or</em> one of each.
-          Either way, the <strong>third sock</strong> must match one of the two
-          you're already holding.
-        </p>
-        <p style="font-weight: normal; margin-bottom: 0;">
-          This is the <strong>pigeonhole principle</strong>: if you have more
-          items than categories, at least two items must share a category.
-          Here the "pigeonholes" are the two colours, and the "pigeons" are
-          your socks.
-        </p>
-      </div>
-
-      <div style="
-        background: var(--bg);
-        border-radius: 8px;
-        padding: 1rem 1.25rem;
-        margin-top: 0.75rem;
-        font-style: italic;
-        color: var(--text-dim);
-      ">
-        🤔 <strong>Think further:</strong> What if there were 3 different colours?
-        Or 10 colours? How many socks would you need then?
-      </div>
-    </div>
-  `;
-
-  const grabbedRow  = container.querySelector('#cs-grabbed-row');
-  const matchMsg    = container.querySelector('#cs-match-msg');
-  const grabBtn     = container.querySelector('#cs-grab-btn');
-  const explainBtn  = container.querySelector('#cs-explain-btn');
-  const resetBtn    = container.querySelector('#cs-reset-btn');
-  const explainer   = container.querySelector('#cs-explainer');
-
-  function sockFilter(colour) {
-    if (colour === 'silhouette') return 'brightness(0)';
-    if (colour === 'red') return 'invert(18%) sepia(92%) saturate(3000%) hue-rotate(340deg)';
-    return 'invert(27%) sepia(85%) saturate(700%) hue-rotate(195deg) brightness(0.8)';
-  }
-
-  function makeSockEl(colour) {
-    const span = document.createElement('span');
-    span.style.cssText = [
-      'font-size: 2rem',
-      'display: inline-block',
-      `filter: ${sockFilter(colour)}`,
-      'transition: filter 0.5s ease',
-    ].join('; ');
-    span.textContent = '🧦';
-    return span;
-  }
-
-  function checkForMatch() {
+  function hasMatch(socks) {
     const counts = {};
-    for (const c of grabbed) counts[c] = (counts[c] || 0) + 1;
+    for (const c of socks) counts[c] = (counts[c] || 0) + 1;
     return Object.values(counts).some(v => v >= 2);
   }
 
-  function matchedColour() {
+  function matchColor(socks) {
     const counts = {};
-    for (const c of grabbed) counts[c] = (counts[c] || 0) + 1;
-    return Object.entries(counts).find(([, v]) => v >= 2)[0];
+    for (const c of socks) counts[c] = (counts[c] || 0) + 1;
+    return Object.entries(counts).find(([, v]) => v >= 2)?.[0];
   }
 
-  function revealColours() {
-    revealed = true;
-    const spans = grabbedRow.querySelectorAll('span');
-    spans.forEach((span, i) => {
-      span.style.filter = sockFilter(grabbed[i]);
+  function sockStyle(color, visible) {
+    if (!visible) return 'filter:brightness(0);';
+    if (color === 'red') return 'filter:invert(18%) sepia(92%) saturate(3000%) hue-rotate(340deg);';
+    return 'filter:invert(27%) sepia(85%) saturate(700%) hue-rotate(195deg) brightness(0.8);';
+  }
+
+  function renderPhase() {
+    // Developer-controlled content only.
+    if (phase === 'guess') {
+      container.innerHTML = `
+        <h2 class="puzzle-title">The Sock Drawer</h2>
+        <div class="reveal-text">
+          <p>You have a drawer with <strong>10 red socks</strong> and <strong>10 blue socks</strong>, all mixed up.</p>
+          <p style="margin-top:0.75rem;">The room is <strong>completely dark</strong>. You can't see the colours.</p>
+          <p style="margin-top:1rem; font-size:1.1rem; font-weight:700;">
+            What's the fewest socks you need to grab to <em>guarantee</em> you have a matching pair?
+          </p>
+        </div>
+        <div style="margin:1.5rem 0; display:flex; flex-wrap:wrap; gap:10px; justify-content:center;">
+          <button class="btn btn-secondary guess-btn" data-val="2">2</button>
+          <button class="btn btn-secondary guess-btn" data-val="3">3</button>
+          <button class="btn btn-secondary guess-btn" data-val="11">11</button>
+          <button class="btn btn-secondary guess-btn" data-val="12">12</button>
+          <button class="btn btn-secondary guess-btn" data-val="20">20</button>
+        </div>
+      `;
+
+      container.querySelectorAll('.guess-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          guess = parseInt(btn.dataset.val, 10);
+          phase = 'experiment';
+          deck = makeDeck();
+          grabbed = [];
+          lightsOn = false;
+          tries = 0;
+          renderPhase();
+        });
+      });
+      return;
+    }
+
+    if (phase === 'experiment') {
+      const matched = lightsOn && hasMatch(grabbed);
+      const matchCol = matched ? matchColor(grabbed) : null;
+
+      container.innerHTML = `
+        <h2 class="puzzle-title">The Sock Drawer</h2>
+        <p style="margin-bottom:0.5rem;">Your guess: <strong>${guess} socks</strong></p>
+        <p class="puzzle-instructions">
+          ${!lightsOn
+            ? "Let's test it. Grab exactly <strong>3 socks</strong> from the dark drawer, then we'll turn on the lights."
+            : matched
+              ? `<span style="color:#22c55e; font-weight:700;">Match found! A pair of ${matchCol} socks.</span>`
+              : "No match yet..."
+          }
+        </p>
+
+        <div style="
+          background:#1a1a2e; border-radius:12px; padding:1.25rem; margin:1rem 0;
+          text-align:center; min-height:100px; display:flex; flex-direction:column;
+          align-items:center; gap:0.75rem;
+        ">
+          <p style="color:#aaa; font-size:0.85rem; margin:0;">
+            ${lightsOn ? '💡 Lights on!' : '🌑 Pitch dark...'}
+          </p>
+          <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap; min-height:3rem;">
+            ${grabbed.map((c, i) => `
+              <div style="text-align:center;">
+                <span style="font-size:2.5rem; display:block; ${sockStyle(c, lightsOn)}; transition:filter 0.5s ease;">🧦</span>
+                <span style="font-size:0.75rem; color:#aaa;">#${i + 1}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="btn-group" style="justify-content:center;">
+          ${!lightsOn && grabbed.length < 3 ? `
+            <button id="cs-grab" class="btn btn-primary" style="--card-color:#ec4899; font-size:1rem;">
+              ${grabbed.length === 0 ? '🌑 Reach into the drawer...' : `🌑 Grab sock #${grabbed.length + 1}`}
+            </button>
+          ` : ''}
+          ${!lightsOn && grabbed.length === 3 ? `
+            <button id="cs-lights" class="btn btn-primary" style="--card-color:#f59e0b; font-size:1rem;">
+              💡 Turn on the lights!
+            </button>
+          ` : ''}
+          ${lightsOn && matched ? `
+            <button id="cs-again" class="btn btn-secondary">Try again (attempt ${tries + 1})</button>
+            <button id="cs-explain" class="btn btn-primary" style="--card-color:#22c55e;">
+              ${tries >= 2 ? "OK, it always works! But why?" : "Lucky? Try again or..."}
+            </button>
+          ` : ''}
+        </div>
+
+        ${tries > 0 ? `
+          <p style="margin-top:0.75rem; font-size:0.85rem; color:var(--text-dim); text-align:center;">
+            Matched ${tries} out of ${tries} times with just 3 socks.
+            ${tries >= 2 ? 'Coincidence? Or is 3 always enough?' : ''}
+          </p>
+        ` : ''}
+      `;
+
+      container.querySelector('#cs-grab')?.addEventListener('click', () => {
+        grabbed.push(deck.pop());
+        renderPhase();
+      });
+
+      container.querySelector('#cs-lights')?.addEventListener('click', () => {
+        lightsOn = true;
+        tries++;
+        renderPhase();
+      });
+
+      container.querySelector('#cs-again')?.addEventListener('click', () => {
+        deck = makeDeck();
+        grabbed = [];
+        lightsOn = false;
+        renderPhase();
+      });
+
+      container.querySelector('#cs-explain')?.addEventListener('click', () => {
+        phase = 'explain';
+        renderPhase();
+      });
+      return;
+    }
+
+    // phase === 'explain'
+    const gotIt = guess === 3;
+    container.innerHTML = `
+      <h2 class="puzzle-title">The Sock Drawer</h2>
+
+      <div style="padding:1.25rem; background:${gotIt ? '#f0fdf4' : '#fef3c7'}; border-radius:12px; margin-bottom:1rem; border-left:4px solid ${gotIt ? '#22c55e' : '#f59e0b'};">
+        <p style="font-size:1.3rem; font-weight:800; margin-bottom:0.5rem;">
+          ${gotIt ? '✅ You got it! The answer is 3.' : `The answer is 3 — not ${guess}.`}
+        </p>
+      </div>
+
+      <div class="reveal-answer" style="margin-bottom:1rem;">
+        <p style="margin-bottom:0.75rem;">
+          Many people guess <strong>11</strong> or <strong>12</strong>, thinking: "What if I grab
+          10 blue socks in a row? I'd need an 11th to get a red one." But the question doesn't ask
+          for a pair of a <em>specific</em> colour. Just <em>any</em> matching pair.
+        </p>
+        <p style="margin-bottom:0.75rem;">
+          There are only <strong>2 colours</strong>. So when you grab your first two socks, they're
+          either already the same colour (done!) or one of each. Either way, the <strong>third sock</strong>
+          must match one of the two you're holding. There's no third colour it could be.
+        </p>
+        <p>
+          This is the <strong>pigeonhole principle</strong>: if you have more items than categories,
+          at least two must share a category. The "pigeonholes" are the two colours; the "pigeons"
+          are your socks.
+        </p>
+      </div>
+
+      <div style="background:var(--bg); border-radius:8px; padding:1rem 1.25rem; font-style:italic; color:var(--text-dim);">
+        🤔 <strong>Think further:</strong> What if there were 3 different colours?
+        Or 10 colours? How many socks would you need then?
+      </div>
+
+      <div class="btn-group" style="margin-top:1rem;">
+        <button id="cs-restart" class="btn btn-secondary">Start over</button>
+      </div>
+    `;
+
+    container.querySelector('#cs-restart')?.addEventListener('click', () => {
+      phase = 'guess';
+      guess = null;
+      deck = makeDeck();
+      grabbed = [];
+      lightsOn = false;
+      tries = 0;
+      renderPhase();
     });
   }
 
-  function showMatch() {
-    const colour = matchedColour();
-    matchMsg.style.display = 'block';
-    const label = colour.charAt(0).toUpperCase() + colour.slice(1);
-    matchMsg.textContent = `You have a matching pair! (Both ${label})`;
-    grabBtn.style.display = 'none';
-    explainBtn.style.display = '';
-    resetBtn.style.display = '';
-  }
-
-  grabBtn.addEventListener('click', () => {
-    if (matchFound || deck.length === 0) return;
-
-    const colour = deck.pop();
-    grabbed.push(colour);
-
-    const el = makeSockEl('silhouette');
-    el.style.transform = 'scale(0)';
-    el.style.transition = 'transform 0.2s ease, filter 0.5s ease';
-    grabbedRow.appendChild(el);
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => { el.style.transform = 'scale(1)'; });
-    });
-
-    if (checkForMatch()) {
-      matchFound = true;
-      setTimeout(revealColours, 400);
-      showMatch();
-    } else if (grabbed.length >= 2) {
-      explainBtn.style.display = '';
-    }
-  });
-
-  explainBtn.addEventListener('click', () => {
-    if (!explainerShown) {
-      explainerShown = true;
-      explainer.style.display = 'block';
-      resetBtn.style.display = '';
-      explainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-  });
-
-  resetBtn.addEventListener('click', () => {
-    deck           = makeDeck();
-    grabbed        = [];
-    matchFound     = false;
-    revealed       = false;
-    explainerShown = false;
-
-    grabbedRow.innerHTML = '';  // no user input — safe to clear
-    matchMsg.style.display   = 'none';
-    matchMsg.textContent     = '';
-    grabBtn.style.display    = '';
-    grabBtn.disabled         = false;
-    grabBtn.textContent      = 'Reach into the drawer…';
-    explainBtn.style.display = 'none';
-    resetBtn.style.display   = 'none';
-    explainer.style.display  = 'none';
-  });
+  renderPhase();
 }
