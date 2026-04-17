@@ -208,6 +208,7 @@ export function render(container) {
   }
 
   function tryMove(carId, delta) {
+    if (isSolved(board)) return; // no moves after winning
     const validMoves = getValidMoves(board);
     const matching = validMoves
       .filter(m => m.carId === carId && Math.sign(m.delta) === Math.sign(delta));
@@ -261,9 +262,10 @@ export function render(container) {
     }
     gridHtml += '</div>';
 
-    // Exit marker arrow on right side of row 2
-    const exitTop = 4 + 2 * (cellSize + 2) + cellSize / 2 - 12;
-    gridHtml += '<div style="position:absolute;right:-28px;top:' + exitTop + 'px;font-size:24px;color:#ef4444;" aria-label="exit">\u2192</div>';
+    // Exit marker — bright gap on right edge of row 2
+    const exitTop = 4 + 2 * (cellSize + 2);
+    gridHtml += '<div style="position:absolute;right:-4px;top:' + exitTop + 'px;width:8px;height:' + cellSize + 'px;background:#ef4444;border-radius:0 4px 4px 0;box-shadow:0 0 12px #ef4444;" aria-label="exit"></div>';
+    gridHtml += '<div style="position:absolute;right:-36px;top:' + exitTop + 'px;height:' + cellSize + 'px;display:flex;align-items:center;font-size:24px;color:#ef4444;font-weight:bold;">EXIT</div>';
 
     // Car overlays
     const drawn = new Set();
@@ -302,9 +304,11 @@ export function render(container) {
       + '<span>Level <strong style="color:#fff;">' + (levelIndex + 1) + '</strong></span>'
       + '<span>Moves <strong style="color:#fff;">' + moves + '</strong></span>'
       + '</div>'
-      + (won ? '<div style="font-size:1.2rem;color:#ef4444;font-weight:bold;">Car escaped! \uD83C\uDF89</div>' : '')
       + (selectedCarId >= 0 && !won ? '<div style="font-size:0.85rem;color:#aaa;">Use arrow keys to slide the selected car</div>' : '')
+      + '<div style="position:relative;display:inline-block;">'
       + gridHtml
+      + (won ? '<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);border-radius:12px;z-index:10;pointer-events:none;"><div style="font-size:4rem;">🎉</div><div style="font-size:1.4rem;color:#fff;font-weight:bold;margin-top:8px;">Escaped in ' + moves + ' moves!</div></div>' : '')
+      + '</div>'
       + '<div style="display:flex;gap:12px;">'
       + '<button id="rh-prev"' + (prevDisabled ? ' disabled' : '') + ' style="padding:8px 16px;background:' + (prevDisabled ? '#1f2937' : '#374151') + ';color:' + (prevDisabled ? '#555' : '#fff') + ';border:none;border-radius:8px;cursor:' + (prevDisabled ? 'default' : 'pointer') + ';font-size:0.9rem;">Prev</button>'
       + '<button id="rh-reset" style="padding:8px 16px;background:#374151;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:0.9rem;">Reset</button>'
