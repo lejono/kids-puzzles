@@ -1,7 +1,7 @@
 import { createRevealGuard } from '../lib/reveal-guard.js';
 
 const rtGuard = createRevealGuard(
-  "If the distance is 30 miles each way, how long does the outward trip take at 30mph?"
+  "If the distance is d km, how long does the outward trip take at 60 km/h?"
 );
 
 export const meta = {
@@ -22,13 +22,13 @@ export function render(container) {
 
     <div class="reveal-text">
       <p>
-        Sam drives from <strong>London to Brighton</strong> at
-        <strong>30 mph</strong>. It&rsquo;s about 50 miles &mdash; but the exact
-        distance doesn&rsquo;t matter for this puzzle.
+        Sam drives from <strong>Toronto to Montreal</strong> at
+        <strong>60 km/h</strong>. The exact distance doesn&rsquo;t matter for
+        this puzzle &mdash; it cancels out.
       </p>
       <p style="margin-top:0.75rem;">
         Sam wants their <strong>overall average speed</strong> for the whole round
-        trip to be <strong>60 mph</strong>.
+        trip to be <strong>120 km/h</strong>.
       </p>
       <p style="margin-top:0.75rem; font-weight:600;">
         How fast must they drive on the return journey?
@@ -41,22 +41,24 @@ export function render(container) {
       </label>
 
       <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:0.75rem;">
-        <span style="font-size:0.85rem; color:#888; white-space:nowrap;">31 mph</span>
-        <input id="rt-slider" type="range" min="31" max="300" value="90"
+        <span style="font-size:0.85rem; color:#888; white-space:nowrap;">61 km/h</span>
+        <input id="rt-slider" type="range" min="61" max="600" value="180"
           style="flex:1; accent-color:#eab308; cursor:pointer;">
-        <span style="font-size:0.85rem; color:#888; white-space:nowrap;">300 mph</span>
+        <span style="font-size:0.85rem; color:#888; white-space:nowrap;">600 km/h</span>
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:0.75rem;">
         <div style="background:#fff; border-radius:8px; padding:0.85rem; border-left:4px solid #eab308;">
           <div style="font-size:0.75rem; color:#888; text-transform:uppercase; letter-spacing:0.05em;">Return speed</div>
-          <div id="rt-return-speed" style="font-size:1.5rem; font-weight:700; margin-top:0.2rem;">90 mph</div>
+          <div id="rt-return-speed" style="font-size:1.5rem; font-weight:700; margin-top:0.2rem;">180 km/h</div>
         </div>
         <div style="background:#fff; border-radius:8px; padding:0.85rem; border-left:4px solid #eab308;">
           <div style="font-size:0.75rem; color:#888; text-transform:uppercase; letter-spacing:0.05em;">Actual average</div>
-          <div id="rt-avg-speed" style="font-size:1.5rem; font-weight:700; margin-top:0.2rem;">45.0 mph</div>
+          <div id="rt-avg-speed" style="font-size:1.5rem; font-weight:700; margin-top:0.2rem;">90.0 km/h</div>
         </div>
       </div>
+
+      <div id="rt-formula" style="background:#fffbeb; border-radius:8px; padding:0.85rem 1rem; font-size:0.88rem; line-height:1.7; color:#44403c; font-family:monospace;"></div>
 
       <div id="rt-note" style="margin-top:0.65rem; font-size:0.85rem; font-style:italic; color:#92400e; min-height:1.2em;"></div>
     </div>
@@ -75,26 +77,31 @@ export function render(container) {
       </div>
 
       <p style="font-weight:400; margin-bottom:0.75rem;">
-        Say the distance each way is 30 miles (it cancels out, but the numbers
-        are clean). The outward leg takes <strong>1 hour</strong> (30 miles at 30 mph).
+        Call the one-way distance <em>d</em> km. At 60 km/h, the outward trip
+        takes <strong>d &divide; 60 = d/60 hours</strong>.
       </p>
 
       <p style="font-weight:400; margin-bottom:0.75rem;">
-        For a 60 mph average over the <strong>60-mile round trip</strong>, the
-        total journey must take exactly <strong>1 hour</strong>.
+        For a 120 km/h average over the <strong>2d km round trip</strong>, Sam
+        needs the total journey to take 2d &divide; 120 = <strong>d/60 hours in
+        total</strong>.
       </p>
 
       <p style="font-weight:400; margin-bottom:0.75rem;">
-        But the outward leg already used up that entire hour. The return journey
-        must take <strong>zero time</strong> &mdash; which means infinite speed.
-        No finite speed can ever close the gap.
+        But the outward trip <em>already</em> took d/60 hours. That means Sam
+        has <strong>zero time left</strong> for the return journey.
+      </p>
+
+      <p style="font-weight:400; margin-bottom:0.75rem;">
+        No matter how fast Sam drives back, the average can never reach
+        120 km/h.
       </p>
 
       <div style="background:#fef9c3; border-radius:8px; padding:0.85rem 1rem; margin-top:0.75rem; font-size:0.9rem; color:#78350f;">
         <strong>The key insight:</strong> Average speed is <em>total distance
-        &divide; total time</em>, not the average of the two speeds. Doubling
-        your speed on the return leg doesn&rsquo;t halve the total time &mdash;
-        the outward half already dominates the time budget.
+        &divide; total time</em>, not the average of the two speeds. Because the
+        outward leg is so slow, it consumes the <em>entire</em> time budget
+        all by itself &mdash; leaving nothing for the return.
       </div>
     </div>
   `;
@@ -102,31 +109,37 @@ export function render(container) {
   const slider      = container.querySelector('#rt-slider');
   const returnSpeed = container.querySelector('#rt-return-speed');
   const avgSpeed    = container.querySelector('#rt-avg-speed');
+  const formula     = container.querySelector('#rt-formula');
   const note        = container.querySelector('#rt-note');
   const revealBtn   = container.querySelector('#rt-reveal-btn');
   const revealDiv   = container.querySelector('#rt-reveal');
 
   function update() {
     const v = parseInt(slider.value, 10);
-    returnSpeed.textContent = `${v} mph`;
+    returnSpeed.textContent = `${v} km/h`;
 
-    // Average speed for a round trip when outward = 30 mph, return = v mph:
-    // avg = 2d / (d/30 + d/v) = 2 / (1/30 + 1/v) — distance cancels.
-    const avg = 2 / (1 / 30 + 1 / v);
+    // Average speed for a round trip when outward = 60 km/h, return = v km/h:
+    // avg = 2d / (d/60 + d/v) = 2 / (1/60 + 1/v) — distance cancels.
+    const avg = 2 / (1 / 60 + 1 / v);
     const avgRounded = avg.toFixed(1);
-    avgSpeed.textContent = `${avgRounded} mph`;
+    avgSpeed.textContent = `${avgRounded} km/h`;
 
-    const TARGET = 60;
-    if (avg >= TARGET) {
-      avgSpeed.style.color = '#16a34a'; // green — but this can't actually happen
-    } else {
-      avgSpeed.style.color = '#dc2626'; // red
-    }
+    const TARGET = 120;
+    avgSpeed.style.color = avg >= TARGET ? '#16a34a' : '#dc2626';
 
-    if (v >= 290) {
-      note.textContent = 'Even at 300 mph you can\'t reach 60 mph average — it\'s mathematically impossible!';
+    // Step-by-step formula display
+    formula.innerHTML =
+      `Distance each way: <strong>d km</strong><br>` +
+      `Time Toronto&rarr;Montreal: d &divide; 60 = <strong>d/60 hours</strong><br>` +
+      `Time for return at ${v} km/h: d &divide; ${v} = <strong>d/${v} hours</strong><br>` +
+      `Total distance: <strong>2d km</strong><br>` +
+      `Total time: d/60 + d/${v} = <strong>${(1/60 + 1/v).toFixed(6).replace(/0+$/, '')} &times; d hours</strong><br>` +
+      `Average speed: 2d &divide; (d/60 + d/${v}) = <strong>${avgRounded} km/h</strong>`;
+
+    if (v >= 580) {
+      note.textContent = 'Even at 600 km/h you can\'t reach 120 km/h average — it\'s mathematically impossible!';
       note.style.color = '#991b1b';
-    } else if (v >= 150) {
+    } else if (v >= 300) {
       note.textContent = 'Getting faster… but the average keeps falling short.';
       note.style.color = '#92400e';
     } else {
