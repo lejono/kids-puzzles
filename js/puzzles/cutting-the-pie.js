@@ -112,31 +112,37 @@ export function render(container) {
     };
   }
 
+  let revealed = false;
+
   function draw() {
     const { pieces, maxPossible, nCuts } = computeStatus();
-    const atMax = pieces === maxPossible && nCuts > 0;
+    const target = maxRegions(6); // 22
 
     const root = document.createElement('div');
 
-    // Title
-    const title = document.createElement('div');
-    title.className = 'puzzle-title';
-    title.textContent = 'Cutting the Pie 🥧';
-    root.appendChild(title);
+    // Challenge question
+    const challenge = document.createElement('div');
+    challenge.style.cssText = 'padding:1rem 1.25rem;background:#fff7ed;border-radius:12px;border-left:4px solid #f97316;margin-bottom:1rem;';
+    const challengeText = document.createElement('p');
+    challengeText.style.cssText = 'font-size:1.1rem;font-weight:700;margin:0;';
+    challengeText.textContent = "What's the most pieces you can make with 6 straight cuts?";
+    challenge.appendChild(challengeText);
+    root.appendChild(challenge);
 
     // Instructions
     const instructions = document.createElement('p');
     instructions.className = 'puzzle-instructions';
-    instructions.textContent =
-      'Click two points on the edge of the pie to make a cut. Try to get the most pieces!';
+    instructions.textContent = pendingPoint
+      ? 'Now click a second point on the edge to complete the cut.'
+      : "Click two points on the pie's edge to make a cut. You can make as many cuts as you like!";
     root.appendChild(instructions);
 
-    // Status
+    // Status — show cuts and pieces, but NOT the maximum
     const status = document.createElement('div');
     status.className = 'game-status';
-    status.textContent =
-      `Cuts: ${nCuts} \u2022 Pieces: ${pieces} \u2022 Maximum possible: ${maxPossible}` +
-      (atMax ? ' \u2605' : '');
+    status.textContent = nCuts === 0
+      ? 'No cuts yet'
+      : `Cuts: ${nCuts} \u2022 Pieces: ${pieces}`;
     root.appendChild(status);
 
     // SVG
@@ -210,21 +216,7 @@ export function render(container) {
 
     root.appendChild(svg);
 
-    // Formula reveal (after 3+ cuts)
-    if (nCuts >= 3) {
-      const reveal = document.createElement('div');
-      reveal.style.background = '#fff7ed';
-      reveal.style.border = '1px solid #fed7aa';
-      reveal.style.borderRadius = '8px';
-      reveal.style.padding = '0.75rem 1rem';
-      reveal.style.marginTop = '0.5rem';
-      reveal.style.fontSize = '0.95rem';
-      reveal.style.color = '#7c2d12';
-      reveal.textContent = 'The maximum pieces with n cuts is 1 + n(n+1)/2';
-      root.appendChild(reveal);
-    }
-
-    // Buttons
+    // Buttons row
     const btnGroup = document.createElement('div');
     btnGroup.className = 'btn-group';
     btnGroup.style.marginTop = '1rem';
@@ -233,11 +225,7 @@ export function render(container) {
     undoBtn.className = 'btn btn-secondary';
     undoBtn.textContent = 'Undo';
     undoBtn.addEventListener('click', () => {
-      if (pendingPoint) {
-        pendingPoint = null;
-      } else {
-        lines.pop();
-      }
+      if (pendingPoint) { pendingPoint = null; } else { lines.pop(); }
       redraw();
     });
     btnGroup.appendChild(undoBtn);
@@ -253,6 +241,87 @@ export function render(container) {
     btnGroup.appendChild(clearBtn);
 
     root.appendChild(btnGroup);
+
+    // Guess section
+    if (!revealed) {
+      const guessSection = document.createElement('div');
+      guessSection.style.cssText = 'margin-top:1.25rem;text-align:center;';
+
+      const guessLabel = document.createElement('p');
+      guessLabel.style.cssText = 'font-size:0.95rem;color:#666;margin-bottom:0.5rem;';
+      guessLabel.textContent = 'Think you know the answer? What\'s the most pieces with 6 cuts?';
+      guessSection.appendChild(guessLabel);
+
+      const guessRow = document.createElement('div');
+      guessRow.style.cssText = 'display:flex;gap:8px;justify-content:center;align-items:center;';
+
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.min = '1';
+      input.max = '100';
+      input.placeholder = 'Your answer';
+      input.id = 'ctp-guess-input';
+      input.style.cssText = 'width:100px;padding:8px;border-radius:8px;border:2px solid #ddd;font-size:1rem;text-align:center;';
+      guessRow.appendChild(input);
+
+      const guessBtn = document.createElement('button');
+      guessBtn.className = 'btn btn-primary';
+      guessBtn.style.cssText = '--card-color:#f97316;';
+      guessBtn.textContent = 'Check!';
+      guessBtn.addEventListener('click', () => {
+        const val = parseInt(input.value, 10);
+        if (!val || val < 1) return;
+        revealed = true;
+        redraw();
+      });
+      guessRow.appendChild(guessBtn);
+
+      guessSection.appendChild(guessRow);
+
+      const giveUpBtn = document.createElement('button');
+      giveUpBtn.className = 'btn btn-secondary';
+      giveUpBtn.style.cssText = 'margin-top:0.75rem;font-size:0.85rem;';
+      giveUpBtn.textContent = 'Show me the answer';
+      giveUpBtn.addEventListener('click', () => {
+        revealed = true;
+        redraw();
+      });
+      guessSection.appendChild(giveUpBtn);
+
+      root.appendChild(guessSection);
+    }
+
+    // Answer reveal
+    if (revealed) {
+      const answerBox = document.createElement('div');
+      answerBox.className = 'reveal-answer';
+      answerBox.style.cssText = 'margin-top:1.25rem;';
+
+      const answerTitle = document.createElement('p');
+      answerTitle.style.cssText = 'font-size:1.2rem;font-weight:800;margin-bottom:0.75rem;';
+      answerTitle.textContent = 'The answer is 22 pieces!';
+      answerBox.appendChild(answerTitle);
+
+      const table = document.createElement('p');
+      table.style.cssText = 'margin-bottom:0.75rem;font-family:monospace;line-height:1.6;';
+      let tableText = '';
+      for (let i = 1; i <= 6; i++) {
+        tableText += `${i} cut${i > 1 ? 's' : ' '} \u2192 ${maxRegions(i)} pieces\n`;
+      }
+      table.textContent = tableText;
+      table.style.whiteSpace = 'pre';
+      answerBox.appendChild(table);
+
+      const explanation = document.createElement('p');
+      explanation.style.cssText = 'font-size:0.95rem;color:#555;';
+      explanation.textContent =
+        'Each new cut crosses all the previous lines inside the pie. '
+        + 'The nth cut adds n new pieces. '
+        + 'The pattern is: 1 + n(n+1)/2. Try it with 7 cuts — can you get 29?';
+      answerBox.appendChild(explanation);
+
+      root.appendChild(answerBox);
+    }
 
     container.replaceChildren(root);
   }
