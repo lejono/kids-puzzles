@@ -156,9 +156,9 @@ function handLabel(value) {
 }
 
 const VARIANTS = [
-  { mod: 5, label: 'Standard (5)' },
-  { mod: 6, label: 'Extended (6)' },
-  { mod: 7, label: 'Hard (7)' },
+  { mod: 5, label: '5 fingers' },
+  { mod: 6, label: '6 fingers' },
+  { mod: 7, label: '7 fingers' },
 ];
 
 export function render(container) {
@@ -205,8 +205,9 @@ export function render(container) {
     const instr = document.createElement('p');
     instr.className = 'puzzle-instructions';
     instr.textContent =
-      `Tap your hand, then tap an opponent's hand to add your fingers to theirs. `
-      + `A hand that reaches ${mod}+ is out! Kill both hands to win.`;
+      `This is Chopsticks — but each hand can hold ${mod - 1} fingers! `
+      + `Tap your hand, then tap the computer's hand to add your fingers to theirs. `
+      + `A hand that reaches ${mod} or more is knocked out. Knock out both hands to win!`;
     root.appendChild(instr);
 
     // Variant buttons
