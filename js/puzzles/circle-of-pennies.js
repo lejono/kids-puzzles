@@ -109,7 +109,13 @@ function getSolver(n) {
 }
 
 /** Return the AI's best move. AI is player 1 (maximizer). */
-export function aiMove(state) {
+export function aiMove(state, beatable = false) {
+  // In beatable mode, pick a random valid move ~35% of the time
+  if (beatable && Math.random() < 0.35) {
+    const moves = getValidMoves(state);
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+
   const solver = getSolver(state.coins.length);
   // AI is player 1 = maximizer
   const move = solver.bestMove(state, state.turn === 1);
@@ -131,6 +137,9 @@ export function render(container) {
   let gameOver = false;
   let winner = null; // 0 = human, 1 = AI
   let thinking = false;
+  let computerGoesFirst = false; // toggle: false = human first, true = computer first
+  let beatable = false; // difficulty: false = perfect AI, true = beatable AI
+  let lastComputerMove = null; // { count } to briefly display
 
   function draw() {
     const root = document.createElement('div');
@@ -145,13 +154,13 @@ export function render(container) {
     const instructions = document.createElement('p');
     instructions.className = 'puzzle-instructions';
     instructions.textContent =
-      'Take 1 or 2 adjacent coins per turn. Whoever takes the last coin wins!';
+      'Take 1 or 2 coins per turn. If you take 2, they must be right next to each other with no gaps between them. Whoever takes the last coin wins!';
     root.appendChild(instructions);
 
     // Size selector
     const sizeGroup = document.createElement('div');
     sizeGroup.className = 'btn-group';
-    sizeGroup.style.marginBottom = '1rem';
+    sizeGroup.style.marginBottom = '0.5rem';
     for (const sz of SIZES) {
       const btn = document.createElement('button');
       btn.className = 'btn ' + (sz === selectedSize ? 'btn-primary' : 'btn-secondary');
@@ -164,13 +173,69 @@ export function render(container) {
     }
     root.appendChild(sizeGroup);
 
+    // Who goes first toggle
+    const turnGroup = document.createElement('div');
+    turnGroup.className = 'btn-group';
+    turnGroup.style.marginBottom = '0.5rem';
+
+    const humanFirstBtn = document.createElement('button');
+    humanFirstBtn.className = 'btn ' + (!computerGoesFirst ? 'btn-primary' : 'btn-secondary');
+    humanFirstBtn.textContent = 'You go first';
+    humanFirstBtn.addEventListener('click', () => {
+      if (computerGoesFirst) {
+        computerGoesFirst = false;
+        resetGame();
+      }
+    });
+    turnGroup.appendChild(humanFirstBtn);
+
+    const computerFirstBtn = document.createElement('button');
+    computerFirstBtn.className = 'btn ' + (computerGoesFirst ? 'btn-primary' : 'btn-secondary');
+    computerFirstBtn.textContent = 'Computer goes first';
+    computerFirstBtn.addEventListener('click', () => {
+      if (!computerGoesFirst) {
+        computerGoesFirst = true;
+        resetGame();
+      }
+    });
+    turnGroup.appendChild(computerFirstBtn);
+
+    root.appendChild(turnGroup);
+
+    // Difficulty toggle
+    const diffGroup = document.createElement('div');
+    diffGroup.className = 'btn-group';
+    diffGroup.style.marginBottom = '1rem';
+
+    const perfectBtn = document.createElement('button');
+    perfectBtn.className = 'btn ' + (!beatable ? 'btn-primary' : 'btn-secondary');
+    perfectBtn.textContent = '🤖 Perfect';
+    perfectBtn.addEventListener('click', () => {
+      beatable = false;
+      redraw();
+    });
+    diffGroup.appendChild(perfectBtn);
+
+    const beatableBtn = document.createElement('button');
+    beatableBtn.className = 'btn ' + (beatable ? 'btn-primary' : 'btn-secondary');
+    beatableBtn.textContent = '😅 Beatable';
+    beatableBtn.addEventListener('click', () => {
+      beatable = true;
+      redraw();
+    });
+    diffGroup.appendChild(beatableBtn);
+
+    root.appendChild(diffGroup);
+
     // Status
     const status = document.createElement('div');
     status.className = 'game-status';
     if (gameOver) {
       status.textContent = winner === 0 ? 'You win! 🎉' : 'Computer wins! 🤖';
     } else if (thinking) {
-      status.textContent = 'Thinking…';
+      status.textContent = '🤖 Computer is thinking...';
+    } else if (lastComputerMove !== null) {
+      status.textContent = `Computer took ${lastComputerMove} coin${lastComputerMove === 1 ? '' : 's'}`;
     } else if (state.turn === 0) {
       if (selected.length === 0) {
         status.textContent = 'Your turn — tap a coin to select it';
@@ -353,19 +418,36 @@ export function render(container) {
     }
 
     // AI turn
+    triggerAiTurn();
+  }
+
+  function triggerAiTurn() {
     thinking = true;
+    lastComputerMove = null;
     redraw();
 
     setTimeout(() => {
-      const move = aiMove(state);
+      const move = aiMove(state, beatable);
+      const moveCount = move.length;
       state = applyMove(state, move);
       thinking = false;
+      lastComputerMove = moveCount;
 
       if (isGameOver(state)) {
         gameOver = true;
         winner = 1; // AI took last coin
+        lastComputerMove = null;
+        redraw();
+        return;
       }
+
       redraw();
+
+      // Clear the "Computer took N coin(s)" message after a short delay
+      setTimeout(() => {
+        lastComputerMove = null;
+        redraw();
+      }, 1200);
     }, 600);
   }
 
@@ -375,7 +457,17 @@ export function render(container) {
     gameOver = false;
     winner = null;
     thinking = false;
-    redraw();
+    lastComputerMove = null;
+
+    if (computerGoesFirst) {
+      // Swap turns so AI (player 1) goes first by adjusting whose turn it is.
+      // We keep the human as player 0, so instead we trigger AI immediately
+      // but set state.turn to 1 so it's the AI's turn.
+      state = { ...state, turn: 1 };
+      triggerAiTurn();
+    } else {
+      redraw();
+    }
   }
 
   function redraw() {
