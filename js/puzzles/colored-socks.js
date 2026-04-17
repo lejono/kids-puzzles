@@ -1,3 +1,9 @@
+import { createRevealGuard } from '../lib/reveal-guard.js';
+
+const csGuard = createRevealGuard(
+  "Think about how many colours there are, and what happens after 2 socks."
+);
+
 export const meta = {
   id: 'colored-socks',
   title: 'The Sock Drawer',
@@ -139,11 +145,20 @@ export function render(container) {
           ` : ''}
           ${lightsOn && matched ? `
             <button id="cs-again" class="btn btn-secondary">Try again (attempt ${tries + 1})</button>
-            <button id="cs-explain" class="btn btn-primary" style="--card-color:#22c55e;">
-              ${tries >= 2 ? "OK, it always works! But why?" : "Lucky? Try again or..."}
-            </button>
+            ${csGuard.state() !== 'revealed' ? `
+              <button id="cs-explain" class="btn btn-primary" style="--card-color:#22c55e;">
+                ${csGuard.buttonLabel()}
+              </button>
+            ` : ''}
           ` : ''}
         </div>
+
+        ${csGuard.message() ? `
+          <p style="margin-top:0.75rem; font-size:0.95rem; color:#b45309; text-align:center;
+            background:#fef3c7; border-radius:8px; padding:0.75rem 1rem;">
+            ${csGuard.message()}
+          </p>
+        ` : ''}
 
         ${tries > 0 ? `
           <p style="margin-top:0.75rem; font-size:0.85rem; color:var(--text-dim); text-align:center;">
@@ -172,7 +187,10 @@ export function render(container) {
       });
 
       container.querySelector('#cs-explain')?.addEventListener('click', () => {
-        phase = 'explain';
+        csGuard.advance();
+        if (csGuard.state() === 'revealed') {
+          phase = 'explain';
+        }
         renderPhase();
       });
       return;
@@ -224,6 +242,7 @@ export function render(container) {
       grabbed = [];
       lightsOn = false;
       tries = 0;
+      csGuard.reset();
       renderPhase();
     });
   }

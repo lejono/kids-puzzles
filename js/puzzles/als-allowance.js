@@ -1,3 +1,9 @@
+import { createRevealGuard } from '../lib/reveal-guard.js';
+
+const aaGuard = createRevealGuard(
+  "Try sliding to day 20 first. Notice anything about how fast it's growing?"
+);
+
 export const meta = {
   id: 'als-allowance',
   title: "Alex's Allowance",
@@ -110,11 +116,20 @@ export function render(container) {
           </div>
         </div>
 
-        <div class="btn-group">
-          <button id="aa-reveal-btn" class="btn btn-primary">Skip to the end &rarr;</button>
-        </div>
+        ${aaGuard.message() ? `
+          <p style="margin-bottom:0.75rem; font-size:0.95rem; color:#b45309; text-align:center;
+            background:#fef3c7; border-radius:8px; padding:0.75rem 1rem;">
+            ${aaGuard.message()}
+          </p>
+        ` : ''}
 
-        <div id="aa-reveal" class="reveal-answer hidden" style="margin-top:1.25rem;">
+        ${aaGuard.state() !== 'revealed' ? `
+          <div class="btn-group">
+            <button id="aa-reveal-btn" class="btn btn-primary">${aaGuard.buttonLabel()}</button>
+          </div>
+        ` : ''}
+
+        <div id="aa-reveal" class="reveal-answer${aaGuard.state() !== 'revealed' ? ' hidden' : ''}" style="margin-top:1.25rem;">
           <div style="font-size:1.1rem; margin-bottom:0.75rem;">
             &#x1F4B8; <strong>Alex's parent owes $10,737,418.23 in total.</strong>
             On day 30 alone, the payment is <strong>$5,368,709.12</strong>.
@@ -190,12 +205,14 @@ export function render(container) {
     slider.addEventListener('input', update);
     update();
 
-    revealBtn.addEventListener('click', () => {
+    if (aaGuard.state() === 'revealed') {
       slider.value = String(MAX_DAY);
       update();
-      revealDiv.classList.remove('hidden');
-      revealBtn.classList.add('hidden');
-      revealDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    revealBtn?.addEventListener('click', () => {
+      aaGuard.advance();
+      renderPuzzle();
     });
   }
 

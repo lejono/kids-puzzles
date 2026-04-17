@@ -1,3 +1,9 @@
+import { createRevealGuard } from '../lib/reveal-guard.js';
+
+const rtGuard = createRevealGuard(
+  "If the distance is 30 miles each way, how long does the outward trip take at 30mph?"
+);
+
 export const meta = {
   id: 'round-trip',
   title: 'The Round Trip',
@@ -55,11 +61,15 @@ export function render(container) {
       <div id="rt-note" style="margin-top:0.65rem; font-size:0.85rem; font-style:italic; color:#92400e; min-height:1.2em;"></div>
     </div>
 
-    <div class="btn-group">
-      <button id="rt-reveal-btn" class="btn btn-primary">Tell me why! &rarr;</button>
-    </div>
+    <div id="rt-guard-msg"></div>
 
-    <div id="rt-reveal" class="reveal-answer hidden" style="margin-top:1.25rem;">
+    ${rtGuard.state() !== 'revealed' ? `
+      <div class="btn-group">
+        <button id="rt-reveal-btn" class="btn btn-primary">${rtGuard.buttonLabel()}</button>
+      </div>
+    ` : ''}
+
+    <div id="rt-reveal" class="reveal-answer${rtGuard.state() !== 'revealed' ? ' hidden' : ''}" style="margin-top:1.25rem;">
       <div style="font-size:1.15rem; margin-bottom:0.75rem;">
         🚫 <strong>It&rsquo;s impossible. No speed exists &mdash; not even the speed of light.</strong>
       </div>
@@ -127,9 +137,23 @@ export function render(container) {
   slider.addEventListener('input', update);
   update();
 
-  revealBtn.addEventListener('click', () => {
-    revealDiv.classList.remove('hidden');
-    revealBtn.classList.add('hidden');
-    revealDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  // Developer-controlled content only — innerHTML is safe here.
+  const guardMsgEl = container.querySelector('#rt-guard-msg');
+
+  revealBtn?.addEventListener('click', () => {
+    rtGuard.advance();
+    if (rtGuard.state() === 'revealed') {
+      revealDiv.classList.remove('hidden');
+      revealBtn.parentElement.remove();
+      guardMsgEl.remove();
+      revealDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } else {
+      revealBtn.textContent = rtGuard.buttonLabel();
+      const msg = rtGuard.message();
+      if (msg) {
+        guardMsgEl.innerHTML = `<p style="margin-bottom:0.75rem; font-size:0.95rem; color:#b45309; text-align:center;
+          background:#fef3c7; border-radius:8px; padding:0.75rem 1rem;">${msg}</p>`;
+      }
+    }
   });
 }

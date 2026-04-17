@@ -1,3 +1,9 @@
+import { createRevealGuard } from '../lib/reveal-guard.js';
+
+const ctpGuard = createRevealGuard(
+  "Try making cuts so every new line crosses ALL the previous ones inside the pie."
+);
+
 export const meta = {
   id: 'cutting-the-pie',
   title: 'Cutting the Pie',
@@ -278,15 +284,37 @@ export function render(container) {
 
       guessSection.appendChild(guessRow);
 
-      const giveUpBtn = document.createElement('button');
-      giveUpBtn.className = 'btn btn-secondary';
-      giveUpBtn.style.cssText = 'margin-top:0.75rem;font-size:0.85rem;';
-      giveUpBtn.textContent = 'Show me the answer';
-      giveUpBtn.addEventListener('click', () => {
-        revealed = true;
-        redraw();
-      });
-      guessSection.appendChild(giveUpBtn);
+      const guardMsg = document.createElement('p');
+      guardMsg.id = 'ctp-guard-msg';
+      guardMsg.style.cssText = 'margin-top:0.75rem;font-size:0.95rem;color:#b45309;text-align:center;background:#fef3c7;border-radius:8px;padding:0.75rem 1rem;display:none;';
+      guessSection.appendChild(guardMsg);
+
+      if (ctpGuard.state() !== 'revealed') {
+        if (ctpGuard.message()) {
+          guardMsg.textContent = ctpGuard.message();
+          guardMsg.style.display = 'block';
+        }
+
+        const giveUpBtn = document.createElement('button');
+        giveUpBtn.className = 'btn btn-secondary';
+        giveUpBtn.style.cssText = 'margin-top:0.75rem;font-size:0.85rem;';
+        giveUpBtn.textContent = ctpGuard.buttonLabel();
+        giveUpBtn.addEventListener('click', () => {
+          ctpGuard.advance();
+          if (ctpGuard.state() === 'revealed') {
+            revealed = true;
+            redraw();
+          } else {
+            giveUpBtn.textContent = ctpGuard.buttonLabel();
+            const msg = ctpGuard.message();
+            if (msg) {
+              guardMsg.textContent = msg;
+              guardMsg.style.display = 'block';
+            }
+          }
+        });
+        guessSection.appendChild(giveUpBtn);
+      }
 
       root.appendChild(guessSection);
     }

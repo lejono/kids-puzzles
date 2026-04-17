@@ -1,3 +1,9 @@
+import { createRevealGuard } from '../lib/reveal-guard.js';
+
+const bfGuard = createRevealGuard(
+  "Don't think about the fly's zigzag path. Think about how long it's in the air."
+);
+
 export const meta = {
   id: 'bicycles-and-fly',
   title: 'The Bicycles and the Fly',
@@ -47,16 +53,20 @@ export function render(container) {
       Watch the fly bounce as the cyclists close in&hellip;
     </div>
 
-    <div class="btn-group">
-      <button id="bf-know-btn" class="btn btn-primary">I think I know&hellip; &rarr;</button>
-      <button id="bf-hint-btn" class="btn btn-secondary">Hint</button>
-    </div>
+    ${bfGuard.message() ? `
+      <div id="bf-guard-msg" style="margin-bottom:0.75rem; font-size:0.95rem; color:#b45309; text-align:center;
+        background:#fef3c7; border-radius:8px; padding:0.75rem 1rem;">
+        ${bfGuard.message()}
+      </div>
+    ` : ''}
 
-    <div id="bf-hint" style="display:none; margin-top:1rem; background:#fef9c3; border-left:4px solid #eab308; border-radius:8px; padding:0.9rem 1.1rem; font-size:0.95rem;">
-      <strong>Hint:</strong> Don&rsquo;t think about the fly&rsquo;s path. Think about <em>time</em>.
-    </div>
+    ${bfGuard.state() !== 'revealed' ? `
+      <div class="btn-group">
+        <button id="bf-know-btn" class="btn btn-primary">${bfGuard.buttonLabel()}</button>
+      </div>
+    ` : ''}
 
-    <div id="bf-reveal" class="reveal-answer hidden" style="margin-top:1.25rem;">
+    <div id="bf-reveal" class="reveal-answer${bfGuard.state() !== 'revealed' ? ' hidden' : ''}" style="margin-top:1.25rem;">
       <div style="font-size:1.2rem; margin-bottom:0.75rem;">
         🪰 <strong>The fly travels exactly 15 miles.</strong>
       </div>
@@ -87,8 +97,6 @@ export function render(container) {
   const rightBike = container.querySelector('#bf-right-bike');
   const fly       = container.querySelector('#bf-fly');
   const knowBtn   = container.querySelector('#bf-know-btn');
-  const hintBtn   = container.querySelector('#bf-hint-btn');
-  const hintDiv   = container.querySelector('#bf-hint');
   const revealDiv = container.querySelector('#bf-reveal');
 
   // Animation constants (all in % of container width)
@@ -134,14 +142,29 @@ export function render(container) {
 
   rafId = requestAnimationFrame(step);
 
-  hintBtn.addEventListener('click', () => {
-    hintDiv.style.display = hintDiv.style.display === 'none' ? 'block' : 'none';
-  });
-
-  knowBtn.addEventListener('click', () => {
-    revealDiv.classList.remove('hidden');
-    knowBtn.classList.add('hidden');
-    revealDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  knowBtn?.addEventListener('click', () => {
+    bfGuard.advance();
+    if (bfGuard.state() === 'revealed') {
+      revealDiv.classList.remove('hidden');
+      knowBtn.parentElement.remove();
+      const msgEl = container.querySelector('#bf-guard-msg');
+      if (msgEl) msgEl.remove();
+      revealDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } else {
+      // Update button label and guard message in-place
+      knowBtn.textContent = bfGuard.buttonLabel();
+      let msgEl = container.querySelector('#bf-guard-msg');
+      const msg = bfGuard.message();
+      if (msg) {
+        if (!msgEl) {
+          msgEl = document.createElement('div');
+          msgEl.id = 'bf-guard-msg';
+          msgEl.style.cssText = 'margin-bottom:0.75rem; font-size:0.95rem; color:#b45309; text-align:center; background:#fef3c7; border-radius:8px; padding:0.75rem 1rem;';
+          knowBtn.parentElement.insertAdjacentElement('beforebegin', msgEl);
+        }
+        msgEl.innerHTML = msg;
+      }
+    }
   });
 
   // Stop the animation loop when the puzzle is unloaded.
